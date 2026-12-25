@@ -4,6 +4,10 @@ import './index.css'
 import './aurora-player.css'
 import App from './App.jsx'
 
+// The font stylesheet loads without blocking the first paint, then applies here
+// (an inline onload handler would need an unsafe content policy).
+document.querySelector('link[data-swap]')?.setAttribute('media', 'all')
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

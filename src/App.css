@@ -184,7 +184,7 @@ svg {
 }
 kbd {
   font: 10px system-ui;
-  opacity: 0.5;
+  opacity: 0.8;
   margin-left: auto;
 }
 .sidebar-divider {
@@ -245,7 +245,7 @@ kbd {
 }
 .sidebar-bottom > span {
   font-size: 10px;
-  color: #777d78;
+  color: #80867f;
   margin-top: 12px;
 }
 .main-content {

@@ -108,6 +108,9 @@ function readSaved(key, valid = (t) => t && t.id && t.title) {
     return [];
   }
 }
+const plural = (count) => `${count} ${count === 1 ? "track" : "tracks"}`;
+// The shortcut as this device writes it.
+const SEARCH_KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 function IconButton({ label, children, active, className = "", ...props }) {
   return (
     <button
@@ -1895,6 +1898,7 @@ export default function App() {
   const navigate = (next) => {
     nav.goPage(next);
     if (next === "search") focusSearch();
+    else focusSearchOnMount.current = false;
   };
   // Hover (after a short rest) or touch warms a song's source, so play starts sooner.
   const intentTimer = useRef(0);
@@ -1947,6 +1951,12 @@ export default function App() {
         e.preventDefault();
         navigate("search");
         focusSearch();
+      }
+      // Letters typed while the search page is still opening belong to its field.
+      if (focusSearchOnMount.current && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setQuery((value) => value + e.key);
+        return;
       }
       // Escape steps back one level: out of lyrics focus first, then the player.
       if (e.key === "Escape" && !sheet && !e.target.closest?.("input, textarea, select")) {
@@ -2216,6 +2226,7 @@ export default function App() {
               if (node && focusSearchOnMount.current) {
                 focusSearchOnMount.current = false;
                 node.focus({ preventScroll: true });
+                node.setSelectionRange(node.value.length, node.value.length);
               }
             }}
             type="search"
@@ -2543,7 +2554,7 @@ export default function App() {
                 )}
                 <Icon size={21} />
                 <span>{label}</span>
-                {id === "search" && <kbd>⌘ K</kbd>}
+                {id === "search" && <kbd aria-hidden="true">{SEARCH_KEYS}</kbd>}
               </button>
             ))}
           </nav>
@@ -2551,19 +2562,19 @@ export default function App() {
           <span className="sidebar-label">Your collection</span>
           <button
             className="collection-link"
-            aria-label="Liked songs"
+            aria-label={`Liked songs ${plural(favorites.length)}`}
             onClick={() => navigate("library")}
           >
             <span className="favorite-tile">
               <Heart fill="currentColor" size={18} />
             </span>
             <span>
-              Liked songs<small>{favorites.length} tracks</small>
+              Liked songs<small>{plural(favorites.length)}</small>
             </span>
           </button>
           <button
             className="collection-link"
-            aria-label="Play queue"
+            aria-label={`Play queue ${plural(player.queue?.length || 0)}`}
             onClick={() => {
               setSheet("queue");
             }}
@@ -2572,7 +2583,7 @@ export default function App() {
               <ListMusic size={19} />
             </span>
             <span>
-              Play queue<small>{player.queue?.length || 0} tracks</small>
+              Play queue<small>{plural(player.queue?.length || 0)}</small>
             </span>
           </button>
           <div className="sidebar-bottom">
