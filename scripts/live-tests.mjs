@@ -107,6 +107,9 @@ async function newSession(browser, { viewport = { width: 1440, height: 900 }, pr
     const color = { a: '#b0413e', b: '#2f6f8f', c: '#6a8f2f', d: '#8f6a2f' }[new URL(route.request().url()).pathname.split('/')[1]] || '#555';
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${color}"/></svg>` });
   });
+  // The home page's own covers come from Apple, which now and then leaves a request open
+  // for minutes: page.goto then never sees the load event.
+  await page.route(/^https:\/\/is\d-ssl\.mzstatic\.com\//, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#445"/></svg>' }));
   let searchCount = 0;
   await page.route('**/api/search?*', async route => {
     searchCount++;
@@ -229,7 +232,7 @@ if (!only || only === 'B') {
   await check('B', 'Play next is disabled before anything plays', async () => { await searchFor(page, 'band'); ok(await page.isDisabled('button:has-text("Play next")')); });
   await check('B', 'Add to queue confirms with a toast', async () => { await page.click('.search-results .track-row >> nth=1 >> button[aria-label^="Add"]'); await wait(300); ok((await page.textContent('.toast')).includes('queue')); });
   await check('B', 'Enter plays the top result', async () => { await page.focus('input[aria-label="Search songs or artists"]'); await page.keyboard.press('Enter'); await wait(1200); ok((await title(page)).startsWith('Night Drive')); });
-  await check('B', 'queued song kept after playing a search result', async () => { ok((await page.textContent('.collection-link[aria-label="Play queue"] small')).startsWith('2')); });
+  await check('B', 'queued song kept after playing a search result', async () => { ok((await page.textContent('.collection-link[aria-label^="Play queue"] small')).startsWith('2')); });
   await check('B', 'recent search saved', async () => ok((await page.evaluate(() => localStorage.getItem('aurora-searches'))).includes('band')));
   await page.click('button[aria-label="Back to music"]'); await wait(900);
   await check('B', 'recent chip re-runs the search', async () => { await page.fill('input[aria-label="Search songs or artists"]', ''); await wait(700); await page.click('.chip-group[aria-label="Recent searches"] .chip >> nth=0'); await wait(900); ok(await page.inputValue('input[aria-label="Search songs or artists"]') === 'band'); });
@@ -262,8 +265,8 @@ if (!only || only === 'C') {
   await check('C', 'volume slider sets volume', async () => { await page.fill('input[aria-label="Volume"]', '40').catch(async () => { await page.evaluate(() => { const input = document.querySelector('input[aria-label="Volume"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '40'); input.dispatchEvent(new Event('input', { bubbles: true })); }); }); await wait(200); ok(await page.inputValue('input[aria-label="Volume"]') === '40'); });
   await check('C', 'M mutes', async () => { await page.locator('body').press('m'); await wait(200); ok(await page.inputValue('input[aria-label="Volume"]') === '0'); });
   await check('C', 'M restores the previous volume', async () => { await page.locator('body').press('m'); await wait(200); ok(await page.inputValue('input[aria-label="Volume"]') === '40'); });
-  await check('C', 'F likes the song', async () => { await page.locator('body').press('f'); await wait(300); ok((await page.textContent('.collection-link[aria-label="Liked songs"] small')).startsWith('1')); });
-  await check('C', 'F again unlikes', async () => { await page.locator('body').press('f'); await wait(300); ok((await page.textContent('.collection-link[aria-label="Liked songs"] small')).startsWith('0')); await page.locator('body').press('f'); await wait(200); });
+  await check('C', 'F likes the song', async () => { await page.locator('body').press('f'); await wait(300); ok((await page.textContent('.collection-link[aria-label^="Liked songs"] small')).startsWith('1')); });
+  await check('C', 'F again unlikes', async () => { await page.locator('body').press('f'); await wait(300); ok((await page.textContent('.collection-link[aria-label^="Liked songs"] small')).startsWith('0')); await page.locator('body').press('f'); await wait(200); });
   await check('C', 'L opens lyrics', async () => { await page.locator('body').press('l'); await wait(1200); ok(await page.locator('.desktop-lyrics .lyric-line').count() === 6); });
   await check('C', 'current lyric line follows time', async () => { await setSeek(page, 10.5); await wait(1500); const text = await page.textContent('.lyric-line.current'); ok(text.includes('wheel'), `${text} @ ${await playerTime(page)}`); });
   await check('C', 'word wipe is partially filled mid-line', async () => { const fills = await page.locator('.lyric-line.current .word-fill').evaluateAll(nodes => nodes.map(node => Number(node.style.getPropertyValue('--fill')))); ok(fills.some(v => v > 0 && v < 1) || (fills.some(v => v === 1) && fills.some(v => v === 0)), fills.join(',')); });
@@ -519,7 +522,7 @@ if (!only || only === 'F') {
   await check('F', 'Open artist shows top songs', async () => { await page.click('.top-result-play'); await wait(1300); ok((await page.textContent('.collection-head')).includes('Band Of Night')); ok(await page.locator('.search-results .track-row').count() === 3); });
   await check('F', 'Back returns to the search with its query', async () => { await page.goBack(); await wait(1000); ok(await page.inputValue('input[aria-label="Search songs or artists"]') === 'band of night'); });
   await check('F', 'album card opens the album', async () => { await page.click('.collection-card >> nth=0'); await wait(1300); ok((await page.textContent('.collection-head h1')).includes('Roads')); });
-  await check('F', 'Play plays the album in order', async () => { await page.click('.collection-head .primary-button'); await wait(1300); ok((await title(page)).startsWith('Night Drive')); ok((await page.textContent('.collection-link[aria-label="Play queue"] small')).startsWith('3')); });
+  await check('F', 'Play plays the album in order', async () => { await page.click('.collection-head .primary-button'); await wait(1300); ok((await title(page)).startsWith('Night Drive')); ok((await page.textContent('.collection-link[aria-label^="Play queue"] small')).startsWith('3')); });
   await check('F', 'official source is labelled honestly', async () => ok(await page.locator('.quality-chip:has-text("Official audio")').count() >= 1));
   await check('F', 'quality chip opens the audio sheet', async () => { await page.click('.immersive-track-meta .quality-chip'); await wait(900); ok((await page.textContent('dialog[aria-label="Audio quality"]')).includes('Signal path')); });
   await check('F', 'audio sheet never claims lossless streaming', async () => { const text = await page.textContent('dialog[aria-label="Audio quality"] .audio-facts'); ok(!/lossless|atmos/i.test(text), text); });
@@ -545,11 +548,11 @@ if (!only || only === 'F') {
   await check('F', 'greeting follows the time of day', async () => ok(/Good (morning|afternoon|evening)|Late night/.test(await page.textContent('.page-heading p'))));
   await goSearch(page); await wait(500); await searchFor(page, 'band song');
   await page.click('.search-results .track-row >> nth=0 >> .track-main'); await wait(2500);
-  await check('F', 'radio adds a small batch, not an endless list', async () => { const count = Number((await page.textContent('.collection-link[aria-label="Play queue"] small')).split(' ')[0]); ok(count >= 3 && count <= 6, String(count)); });
+  await check('F', 'radio adds a small batch, not an endless list', async () => { const count = Number((await page.textContent('.collection-link[aria-label^="Play queue"] small')).split(' ')[0]); ok(count >= 3 && count <= 6, String(count)); });
   await check('F', 'radio additions skip the artist the listener skips', async () => { await page.click('.dock-actions button[aria-label="Open queue"]'); await wait(800); ok(!(await page.textContent('dialog.sheet')).includes('Skipped artist')); await page.keyboard.press('Escape'); await wait(600); });
   await check('F', 'queue grows again as it runs low', async () => {
     for (let i = 0; i < 3; i++) { await page.click('.dock-transport button[aria-label="Next track"]'); await wait(1400); }
-    const count = Number((await page.textContent('.collection-link[aria-label="Play queue"] small')).split(' ')[0]);
+    const count = Number((await page.textContent('.collection-link[aria-label^="Play queue"] small')).split(' ')[0]);
     ok(count > 6, String(count));
   });
   await check('F', 'no runtime errors in adaptive radio', async () => ok(!errors.length, errors.join(' | ')));

@@ -2543,6 +2543,7 @@ export default function App() {
               <button
                 key={id}
                 aria-label={label}
+                aria-keyshortcuts={id === "search" ? "Control+K Meta+K" : undefined}
                 title={label}
                 className={page === id && !immersive ? "selected" : ""}
                 onClick={() => navigate(id)}
@@ -2569,7 +2570,7 @@ export default function App() {
               <Heart fill="currentColor" size={18} />
             </span>
             <span>
-              Liked songs<small>{plural(favorites.length)}</small>
+              Liked songs <small>{plural(favorites.length)}</small>
             </span>
           </button>
           <button
@@ -2583,7 +2584,7 @@ export default function App() {
               <ListMusic size={19} />
             </span>
             <span>
-              Play queue<small>{plural(player.queue?.length || 0)}</small>
+              Play queue <small>{plural(player.queue?.length || 0)}</small>
             </span>
           </button>
           <div className="sidebar-bottom">
@@ -2763,11 +2764,11 @@ export default function App() {
                                 else setFeatureIndex((carouselIndex + offset + featured.length) % featured.length);
                               }}
                               draggable={false}
-                              aria-label={`${offset === 0 ? "Play" : "Discover"} ${track.title} by ${track.artist}`}
+                              aria-label={`${track.artist} ${track.title}, ${offset === 0 ? "play" : "bring to the front"}`}
                             >
                               <Cover track={track} eager />
                               <span>
-                                <strong>{track.artist}</strong>
+                                <strong>{track.artist}</strong>{" "}
                                 <small>{track.title}</small>
                               </span>
                             </Motion.button>
